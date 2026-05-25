@@ -34,22 +34,12 @@ The **CICIoT2023** dataset is a comprehensive and modern dataset designed for re
 
 **Label distribution**: 34 classes (33 attack types + Benign), heavily imbalanced.
 
-**Features** (46 columns):
-- Flow stats: `flow_duration`, `Duration`, `Rate`, `Srate`, `Drate`
-- Packet flags: `fin_flag_number`, `syn_flag_number`, `rst_flag_number`, etc.
-- Protocol counts: `HTTP`, `HTTPS`, `DNS`, `TCP`, `UDP`, etc.
-- Statistical: `Min`, `Max`, `AVG`, `Std`, `IAT`, `Number`
-- Derived: `Magnitue`, `Radius`, `Covariance`, `Variance`, `Weight`
-
-> **Credit**: Dataset sourced from [Kaggle — CICIoT2023 by Himadri07](https://www.kaggle.com/datasets/himadri07/ciciot2023).  
-> Original paper: Sharafaldin et al. "CICIoT2023: A Real-Time Dataset for IoT Intrusion Detection."
-
 ---
 
 ## Project Structure
 
 ```
-fl-xgb-thesis/
+fl-xxz/
 ├── src/                    # Configuration only
 │   ├── __init__.py
 │   └── config.py           # XGB_PARAMS, LGB_PARAMS, paths, hardware settings
@@ -59,27 +49,32 @@ fl-xgb-thesis/
 │   ├── client_app.py       # ClientApp: incremental XGBoost/LightGBM
 │   └── server_app.py       # ServerApp: Round-Robin strategy, metric logging
 ├── notebooks/              # Main pipeline (run in order)
-│   ├── 01_eda.ipynb                # Exploratory Data Analysis
-│   ├── 02_preprocessing.ipynb      # Cleaning, scaling, encode labels
-│   ├── 03_data_analysis.ipynb      # Deeper data exploration
-│   ├── 04_fl_setup.ipynb           # Client partitioning (Dirichlet non-IID)
-│   ├── 05_fl_training.ipynb        # FL training: flwr run (Round-Robin)
-│   ├── 06_baseline_comparison.ipynb# Centralized baselines (XGB, LGB, CNN, MLP)
-│   ├── 07_evaluation.ipynb         # Full test-set evaluation + FL vs centralized
-│   ├── 08_hyperparameter_tuning.ipynb # RandomizedSearchCV
-│   └── 09_statistical_analysis.ipynb  # Significance tests
+│   ├── 01_eda.ipynb                    # Exploratory Data Analysis
+│   ├── 02_preprocessing.ipynb          # Cleaning, scaling, encode labels
+│   ├── 03_data_analysis.ipynb          # Deeper data exploration (optional)
+│   ├── 04_hyperparameter_tuning.ipynb  # RandomizedSearchCV (BEFORE baseline!)
+│   ├── 05_fl_setup.ipynb               # Client partitioning (Dirichlet non-IID)
+│   ├── 06_baseline_comparison.ipynb    # Centralized baselines (XGB, LGB)
+│   ├── 07_fl_training.ipynb            # FL training: flwr run (Round-Robin)
+│   ├── 08_evaluation.ipynb            # Full test-set evaluation + FL vs centralized
+│   ├── 09_statistical_analysis.ipynb   # Significance tests (RQ3)
+│   ├── 10_sota_comparison.ipynb        # Compare with FedAvg, FedProx, SCAFFOLD
+│   └── 10b_ablation_study.ipynb        # Parameter sensitivity analysis
 ├── results/                # Output: figures, logs
-│   ├── figures/            # Plots (13 PNGs)
-│   └── logs/               # FL history JSONs, evaluation results
+│   ├── figures/            # Plots
+│   ├── logs/              # FL history JSONs, evaluation results
+│   ├── preprocessed/       # Parquet files
+│   ├── clients/            # Client partitions
+│   └── models/            # Saved models
 ├── README.md
 └── requirements.txt
 ```
 
 ---
 
-## Pipeline
+## Pipeline (Run Order)
 
-### Phase 1: Preprocessing
+### Phase 1: Data Preparation
 
 ```
 01_eda.ipynb → 02_preprocessing.ipynb → 03_data_analysis.ipynb
@@ -87,30 +82,23 @@ fl-xgb-thesis/
 
 Creates `train.parquet`, `val.parquet`, `test.parquet`, scaler, label encoder.
 
-### Phase 2: Client Setup
+### Phase 2: Hyperparameter Tuning (BEFORE Training)
 
 ```
-04_fl_setup.ipynb
+04_hyperparameter_tuning.ipynb
+```
+
+Tuning hyperparameters using RandomizedSearchCV with 3-fold CV on 15% sample.
+**Must run BEFORE baseline comparison** to determine optimal parameters.
+
+### Phase 3: FL Setup
+
+```
+05_fl_setup.ipynb
 ```
 
 Partitions training data into 5 non-IID client splits via Dirichlet(α=1.0).
-
-### Phase 3: Federated Learning
-
-```
-05_fl_training.ipynb
-```
-
-**Round-Robin Incremental FL** — 1 client per round adds 20 trees to the global model.
-- Via `flwr run` command in subprocess (or directly from terminal)
-- Model parameters (bytes) exchanged between server and clients
-- Evaluation metrics saved to `results/logs/fl_history_{xgb,lgb}.json`
-
-Alternative terminal command:
-```bash
-flwr run /home/willtanoe/Documents/fl-xgb-thesis/flwr_app --stream \
-  --federation-config "client-resources-num-cpus=1 num-supernodes=5"
-```
+Saves client partitions to `results/clients/`.
 
 ### Phase 4: Baseline Comparison
 
@@ -118,25 +106,34 @@ flwr run /home/willtanoe/Documents/fl-xgb-thesis/flwr_app --stream \
 06_baseline_comparison.ipynb
 ```
 
-Trains centralized XGBoost, LightGBM, CNN, MLP — evaluates on test set.
+Trains centralized XGBoost & LightGBM using tuned hyperparameters.
+Evaluates on test set - serves as baseline for FL comparison.
 
-### Phase 5: Evaluation
+### Phase 5: Federated Learning Training
 
 ```
-07_evaluation.ipynb
+07_fl_training.ipynb
+```
+
+**Round-Robin Incremental FL** — 1 client per round adds 20 trees to the global model.
+- Via `flwr run` command in subprocess
+- Model parameters (bytes) exchanged between server and clients
+- Evaluation metrics saved to `results/logs/fl_history_{xgb,lgb}.json`
+
+Alternative terminal command:
+```bash
+flwr run /home/willtanoe/Documents/fl-xxz/flwr_app --stream \
+  --federation-config "client-resources-num-cpus=1 num-supernodes=5"
+```
+
+### Phase 6: Evaluation
+
+```
+08_evaluation.ipynb
 ```
 
 Full metrics on test set: F1 Macro, F1 Weighted, Accuracy, per-class F1, confusion matrix.
 Loads FL training history for FL-vs-centralized comparison plots.
-
-### Phase 6: Hyperparameter Tuning
-
-```
-08_hyperparameter_tuning.ipynb
-```
-
-RandomizedSearchCV with 3-fold cross-validation on XGBoost and LightGBM.
-Uses 15% subsample of training data for faster tuning.
 
 ### Phase 7: Statistical Analysis
 
@@ -144,8 +141,40 @@ Uses 15% subsample of training data for faster tuning.
 09_statistical_analysis.ipynb
 ```
 
-Significance tests (paired t-test, Wilcoxon, McNemar) comparing XGBoost vs LightGBM.
-Uses bootstrapped test-set predictions for robust comparison.
+Significance tests (paired t-test, Wilcoxon, McNemar, Bonferroni) for RQ3.
+Uses bootstrap resampling for robust comparison.
+
+### Phase 8: SOTA Comparison
+
+```
+10_sota_comparison.ipynb
+```
+
+Compare with published methods: FedAvg, FedProx, SCAFFOLD, Centralized (upper bound), Local-only (lower bound).
+Evaluates FL performance gap from centralized baseline.
+
+### Phase 9: Ablation Study
+
+```
+10b_ablation_study.ipynb
+```
+
+Systematic parameter sensitivity analysis:
+- Dirichlet Alpha: [0.1, 0.5, 1.0, 5.0, 10.0]
+- Number of Clients: [3, 5, 10]
+- Number of Rounds: [5, 10, 20, 50]
+
+Validates H2: Lower alpha → Lower accuracy.
+
+---
+
+## Research Questions
+
+| RQ | Question | Hypothesis | Test |
+|----|----------|-----------|------|
+| RQ1 | FL vs Centralized performance | H1ₐ: FL achieves within 5% of centralized F1 | Bootstrap CI |
+| RQ2 | Non-IID impact on FL | H2: Lower alpha → Lower accuracy | Sensitivity analysis |
+| RQ3 | XGBoost vs LightGBM | H3₀: No significant difference | t-test, Wilcoxon, McNemar |
 
 ---
 
@@ -162,7 +191,7 @@ Uses bootstrapped test-set predictions for robust comparison.
 | **Class Imbalance** | No weighting (F1 macro reports honestly) | 34 classes, heavy imbalance |
 | **Primary Metric** | F1 Macro | Honest for imbalanced multi-class |
 | **Data Subsample** | `TRAIN_SUBSAMPLE_RATIO=0.25` | 25% of train rows for faster iteration |
-| **Memory Safety** | `n_jobs=1`, `val_sample.parquet` (10k rows) | Prevents OOM on 16 GB system |
+| **Memory Safety** | `n_jobs=CPU_THREADS=4`, `val_sample.parquet` (10k rows) | Prevents OOM on 16 GB system |
 
 ---
 
@@ -171,6 +200,7 @@ Uses bootstrapped test-set predictions for robust comparison.
 Key settings in `src/config.py`:
 
 ```python
+CPU_THREADS = 4                # 4 cores reserved for training (Ryzen 7 5700X)
 TRAIN_SUBSAMPLE_RATIO = 0.25   # 25% of data for faster iteration (set 1.0 for final)
 FL_ROUNDS = 10                 # Total FL rounds (10 × 20 trees = 200 total)
 NUM_CLIENTS = 5                # Number of FL clients
@@ -180,7 +210,7 @@ DIRICHLET_ALPHA = 1.0          # Non-IID partitioning (lower = more skewed)
 Key settings in `flwr_app/config.py`:
 
 ```python
-CPU_THREADS = 1                # n_jobs for XGBoost & LightGBM
+CPU_THREADS = 1                # n_jobs for XGBoost & LightGBM (per client)
 FL_ROUNDS = 10                 # Must match src/config.py
 TREES_PER_ROUND = 20           # Trees added per client per round (total: 10×20=200)
 ```
@@ -191,27 +221,16 @@ TREES_PER_ROUND = 20           # Trees added per client per round (total: 10×20
 
 ```bash
 # Open notebooks in order:
-notebooks/01_eda.ipynb
-notebooks/02_preprocessing.ipynb
-notebooks/03_data_analysis.ipynb
-notebooks/04_fl_setup.ipynb
-notebooks/05_fl_training.ipynb
-notebooks/06_baseline_comparison.ipynb
-notebooks/07_evaluation.ipynb
-notebooks/08_hyperparameter_tuning.ipynb
-notebooks/09_statistical_analysis.ipynb
+jupyter notebook notebooks/01_eda.ipynb
+# Then: 02, 03, 04, 05, 06, 07, 08, 09
 
 # Or train FL from terminal:
-cd flwr_app
+cd /home/willtanoe/Documents/fl-xxz/flwr_app
 flwr run . --stream \
   --federation-config "client-resources-num-cpus=1 num-supernodes=5"
 
-# Or from terminal (without notebook):
-flwr run /home/willtanoe/Documents/fl-xgb-thesis/flwr_app --stream \
-  --federation-config "client-resources-num-cpus=1 num-supernodes=5"
-
 # For LightGBM:
-flwr run /home/willtanoe/Documents/fl-xgb-thesis/flwr_app --stream \
+flwr run /home/willtanoe/Documents/fl-xxz/flwr_app --stream \
   --federation-config "client-resources-num-cpus=1 num-supernodes=5" \
   --run-config 'model_type="lgb"'
 ```
@@ -240,15 +259,20 @@ pyarrow>=14.0
 
 ## Training Notes
 
-- **Resource Safety**: `n_jobs=1` + `init-args-num-cpus=2` + `val_sample.parquet` ensures the PC stays responsive under YouTube/Discord.
+- **Resource Safety**: `CPU_THREADS=4` + `n_jobs=CPU_THREADS` ensures the PC stays responsive.
 - **FL Efficiency**: Round-Robin runs 1 client per round, eliminating OOM risk from 5 concurrent clients.
-- **Full data**: Set `TRAIN_SUBSAMPLE_RATIO=1.0` in `src/config.py`, then re-run notebooks 02, 04, and 05.
+- **Full data**: Set `TRAIN_SUBSAMPLE_RATIO=1.0` in `src/config.py`, then re-run notebooks 02, 04, 05, and 06.
 
 ---
 
 ## Expected Results
 
-Results will be reported after experimental runs are completed.
+| Model | Expected F1 Macro | Notes |
+|-------|------------------|-------|
+| Centralized XGBoost | ~0.85-0.95 | Baseline |
+| Centralized LightGBM | ~0.85-0.95 | Baseline |
+| FL XGBoost | ~0.80-0.90 | Depends on non-IID level |
+| FL LightGBM | ~0.80-0.90 | Depends on non-IID level |
 
 ---
 
@@ -259,4 +283,3 @@ Results will be reported after experimental runs are completed.
 3. **LightGBM**: Ke et al. (2017). "LightGBM: A Highly Efficient Gradient Boosting Decision Tree." NeurIPS.
 4. **FedAvg**: McMahan et al. (2017). "Communication-Efficient Learning of Deep Networks from Decentralized Data." AISTATS.
 5. **Flower**: Beutel et al. (2020). "Flower: A Friendly Federated Learning Framework."
-6. **FedProx**: Li et al. (2020). "Federated Optimization in Heterogeneous Networks." MLSys.
