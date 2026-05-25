@@ -57,9 +57,7 @@ fl-xxz/
 │   ├── 06_baseline_comparison.ipynb    # Centralized baselines (XGB, LGB)
 │   ├── 07_fl_training.ipynb            # FL training: flwr run (Round-Robin)
 │   ├── 08_evaluation.ipynb            # Full test-set evaluation + FL vs centralized
-│   ├── 09_statistical_analysis.ipynb   # Significance tests (RQ3)
-│   ├── 10_sota_comparison.ipynb        # Compare with FedAvg, FedProx, SCAFFOLD
-│   └── 10b_ablation_study.ipynb        # Parameter sensitivity analysis
+│   └── 09_statistical_analysis.ipynb   # Significance tests (RQ3)
 ├── results/                # Output: figures, logs
 │   ├── figures/            # Plots
 │   ├── logs/              # FL history JSONs, evaluation results
@@ -143,28 +141,6 @@ Loads FL training history for FL-vs-centralized comparison plots.
 
 Significance tests (paired t-test, Wilcoxon, McNemar, Bonferroni) for RQ3.
 Uses bootstrap resampling for robust comparison.
-
-### Phase 8: SOTA Comparison
-
-```
-10_sota_comparison.ipynb
-```
-
-Compare with published methods: FedAvg, FedProx, SCAFFOLD, Centralized (upper bound), Local-only (lower bound).
-Evaluates FL performance gap from centralized baseline.
-
-### Phase 9: Ablation Study
-
-```
-10b_ablation_study.ipynb
-```
-
-Systematic parameter sensitivity analysis:
-- Dirichlet Alpha: [0.1, 0.5, 1.0, 5.0, 10.0]
-- Number of Clients: [3, 5, 10]
-- Number of Rounds: [5, 10, 20, 50]
-
-Validates H2: Lower alpha → Lower accuracy.
 
 ---
 
