@@ -22,6 +22,10 @@ __pycache__/
 # Not for git
 THESIS.md
 
+# Thesis notebooks (local only)
+notebooks/10_sota_comparison.ipynb
+notebooks/10b_ablation_study.ipynb
+
 # Claude Code
 CLAUDE.md
 SAFE_MODE.md
