@@ -36,6 +36,18 @@ The **CICIoT2023** dataset is a comprehensive and modern dataset designed for re
 
 ---
 
+## Dataset Citation
+
+This research uses the **CICIoT2023** dataset. If you use this dataset, please cite:
+
+> Sharafaldin et al. "CICIoT2023: A Real-Time Dataset for IoT Intrusion Detection." IEEE ICASSP 2023.
+
+**Original source**: [Kaggle - CICIoT2023 by himadri07](https://www.kaggle.com/datasets/himadri07/ciciot2023)
+
+The dataset was generated using a realistic testbed simulating various IoT devices (smart TVs, webcams, smart thermostats, wearables) communicating over a network. It captures both benign traffic and attack types including DoS, DDoS, brute-force, botnets, and reconnaissance.
+
+---
+
 ## Project Structure
 
 ```
